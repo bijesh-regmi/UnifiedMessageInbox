@@ -6,8 +6,7 @@ const app = express();
 app.use(express.json());
 
 /** ================= CONFIG ================= */
-const PAGE_ACCESS_TOKEN =
-    "EAAbzfBtCIS8BQYGZBit15wSDBGOacnhuNGAGrCTi4IIUXj1PcsDjxIoT0oDqCNDUZCmWJwW5ZCxwKC254HUVvkbQNqhYqZBHeiaYjWzRV6GN6ETvLa09iWc2Bb1yp8e7j9dmhFQmf3pvHRawGzkZAZAvdMWzEmNhVbwTS4cElyxZAapFiCQDgBlBpAN6rOEDIQUu3IfMu1bXxrYlbD0IKnSCwZDZD";
+const PAGE_ACCESS_TOKEN =pocess.env.PAGE_ACCESS_TOKEN
 
 const VERIFY_TOKEN = "demo_verify";
 
