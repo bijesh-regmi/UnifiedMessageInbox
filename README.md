@@ -1,20 +1,30 @@
 # Unified Message Inbox
 
-Unified Message Inbox is an OSS starter for collecting customer messages and message-like webhook events from Facebook Messenger, Instagram Messaging, WhatsApp Cloud API, X, and TikTok into one simple inbox API.
+A small Node.js service for receiving customer messages and message-like webhook events from social platforms, normalizing them, and exposing them through one inbox API.
 
-It is intentionally platform-compliant: it receives webhooks, verifies provider handshakes/signatures where available, stores normalized conversations, and sends replies only where the public platform APIs support it.
+The current integrations cover Facebook Messenger, Instagram Messaging, WhatsApp Cloud API, X Direct Message events, and TikTok webhook events. The project keeps the platform boundaries explicit: it replies where the public APIs support replies, and stores events where the platform does not offer a general inbox/reply surface.
 
-## Status
+## What You Get
 
-This project is a practical starter, not a hosted help desk. It ships with an in-memory store so the integration surface is easy to understand. Production deployments should add durable storage, OAuth/token management, agent authentication, audit logs, rate limiting, and queue-backed webhook processing.
+- Webhook endpoints for Facebook, Instagram, WhatsApp, X, and TikTok.
+- Meta webhook verification plus request signature checks.
+- X CRC challenge support and webhook signature verification.
+- TikTok webhook signature verification.
+- A normalized in-memory conversation and message store.
+- Reply support for Facebook, Instagram, and WhatsApp.
+- Simple API endpoints that can be replaced or backed by a database later.
 
-| Platform | Inbound | Reply support | Notes |
+This is meant to be a clean base for a real product, not a hosted help desk. The default store is intentionally in-memory so the webhook and normalization flow is easy to inspect.
+
+## Platform Support
+
+| Platform | Receives | Replies | Notes |
 | --- | --- | --- | --- |
-| Facebook Messenger | Webhook events | Graph Send API | Requires a Page access token and `pages_messaging` approval. |
-| Instagram | Messaging webhooks | Graph Send API | Requires a professional Instagram account connected through Meta. |
-| WhatsApp | Cloud API webhooks | Cloud API messages endpoint | Requires a WhatsApp Business Account, phone number ID, and approved templates for business-initiated messages. |
-| X | Account Activity webhooks | Not implemented | Account Activity access is gated by X plan/review. |
-| TikTok | Developer webhooks | Not supported | TikTok public APIs do not provide a general business DM reply API; webhook events are stored as inbox events. |
+| Facebook Messenger | Page messaging webhooks | Yes | Requires Meta app setup, a Page access token, and the right messaging permissions. |
+| Instagram | Instagram messaging webhooks | Yes | Requires a professional Instagram account connected through Meta. |
+| WhatsApp | Cloud API message webhooks | Yes | Requires a WhatsApp Business Account and phone number ID. |
+| X | Account Activity DM events | Not yet | Inbound support depends on X Account Activity access. Reply support needs OAuth/token storage first. |
+| TikTok | Developer webhook events | No | TikTok does not expose a general business DM reply API through the public developer surface. |
 
 ## Quick Start
 
@@ -24,7 +34,7 @@ cp .env.example .env
 npm run dev
 ```
 
-The service listens on `http://localhost:3000`.
+The app starts on `http://localhost:3000`.
 
 ```bash
 curl http://localhost:3000/health
@@ -32,9 +42,22 @@ curl http://localhost:3000/api/conversations
 curl http://localhost:3000/api/messages
 ```
 
+## Configuration
+
+Copy `.env.example` to `.env` and fill in only the providers you are testing.
+
+Important values:
+
+- `WEBHOOK_VERIFY_TOKEN`: shared verification token for Meta webhook setup.
+- `META_APP_SECRET`: enables Meta `x-hub-signature-256` verification.
+- `X_CONSUMER_SECRET`: enables X CRC responses and webhook signature checks.
+- `TIKTOK_CLIENT_SECRET`: enables TikTok webhook signature checks.
+
+Provider access tokens are used only for outbound replies. Keep them out of commits and rotate them after demos.
+
 ## Webhook URLs
 
-Configure HTTPS callback URLs in each developer console:
+Expose the service over HTTPS, then register these callback URLs in the provider dashboards:
 
 ```text
 https://your-domain.example/webhooks/facebook
@@ -44,9 +67,9 @@ https://your-domain.example/webhooks/x
 https://your-domain.example/webhooks/tiktok
 ```
 
-Meta channels use the same `WEBHOOK_VERIFY_TOKEN` for the `hub.challenge` verification handshake. X uses the CRC token challenge response and verifies `x-twitter-webhooks-signature` when `X_CONSUMER_SECRET` is configured. TikTok POSTs are verified with `TIKTOK_CLIENT_SECRET` when configured.
+For local testing, use a tunnel such as ngrok, Cloudflare Tunnel, or a similar HTTPS forwarding service.
 
-## Inbox API
+## API
 
 List conversations:
 
@@ -65,49 +88,40 @@ Reply to a supported inbound message:
 ```bash
 curl -X POST "http://localhost:3000/api/messages/facebook:mid-1/reply" \
   -H "Content-Type: application/json" \
-  -d '{"text":"Thanks for reaching out. We are on it."}'
+  -d '{"text":"Thanks for reaching out. We are checking this now."}'
 ```
 
-## Platform Setup Notes
+More endpoint details are in [docs/API.md](docs/API.md).
 
-### Facebook Messenger
+## Project Layout
 
-Create a Meta app, connect a Facebook Page, configure the Page webhook, subscribe to message fields, and set `FACEBOOK_PAGE_ACCESS_TOKEN`. Replies are sent with the Messenger Send API and must follow Meta messaging windows and permission rules.
-
-### Instagram
-
-Use a professional Instagram account connected through Meta, subscribe the app to Instagram messaging webhooks, and set `INSTAGRAM_PAGE_ACCESS_TOKEN`. Replies use the same Graph messaging pattern with an Instagram-scoped sender ID.
-
-### WhatsApp
-
-Use WhatsApp Cloud API, subscribe to the `messages` webhook field, and set `WHATSAPP_PHONE_NUMBER_ID` plus `WHATSAPP_ACCESS_TOKEN`. Free-form replies are normally limited to the customer service window; template messages are not implemented in this starter.
-
-### X
-
-Register `/webhooks/x` through the X Webhooks API and subscribe accounts through Account Activity. This starter handles CRC and inbound Direct Message event normalization. Sending DMs is intentionally left out until OAuth/user-token storage is added.
-
-### TikTok
-
-Register `/webhooks/tiktok` in the TikTok Developer Portal. TikTok webhooks are useful for authorization, content posting, and data portability events. This project stores those events in the inbox, but does not claim TikTok DM reply support.
+```text
+server.js                 # process entrypoint
+src/app.js                # Express app, routes, error handling
+src/config.js             # environment-backed configuration
+src/store.js              # in-memory inbox store
+src/platforms/            # provider webhook normalization and replies
+src/signatures.js         # webhook verification helpers
+test/app.test.js          # Node test runner coverage
+```
 
 ## Development
 
 ```bash
 npm test
+npm audit --audit-level=moderate
 npm start
 ```
 
-`npm start` runs the production-style Node process. `npm run dev` uses `node --watch`.
+Before using this in production, add durable storage, authentication for the API, queue-backed webhook processing, token rotation, rate limiting, and observability.
 
-## Security
+## Documentation
 
-Do not commit tokens or app secrets. Set `META_APP_SECRET`, `X_CONSUMER_SECRET`, and `TIKTOK_CLIENT_SECRET` in deployed environments so webhook verification is enforced.
+- [API reference](docs/API.md)
+- [Provider setup notes](docs/PROVIDERS.md)
+- [Architecture notes](docs/ARCHITECTURE.md)
+- [Roadmap](ROADMAP.md)
 
-## References
+## License
 
-- [Meta Messenger Platform](https://developers.facebook.com/docs/messenger-platform/)
-- [Meta WhatsApp Cloud API](https://developers.facebook.com/docs/whatsapp/cloud-api/)
-- [X Account Activity API](https://docs.x.com/x-api/account-activity/introduction)
-- [X Webhooks Quickstart](https://docs.x.com/x-api/webhooks/quickstart)
-- [TikTok Webhooks Overview](https://developers.tiktok.com/doc/webhooks-overview)
-- [TikTok Webhook Verification](https://developers.tiktok.com/doc/webhooks-verification)
+MIT
