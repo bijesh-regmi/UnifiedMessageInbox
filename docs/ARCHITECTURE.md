@@ -28,14 +28,23 @@ The `raw` field is kept so early integrations can inspect provider payloads with
 
 ## Store Boundary
 
-The in-memory store is a replaceable boundary. A database-backed store should keep the same public methods:
+The store is a replaceable boundary. By default it can run in memory; when `INBOX_DATA_FILE` is configured, `src/persistence.js` writes JSON snapshots to disk after each accepted message.
+
+A database-backed store should keep the same public methods:
 
 - `addMessage(input)`
 - `getMessage(id)`
 - `listMessages(filters)`
 - `listConversations(filters)`
+- `getSnapshot()`
 
 That keeps provider adapters independent from the persistence choice.
+
+## File Snapshots
+
+File persistence is designed for local development, manual testing, and small demos. It writes the whole normalized inbox snapshot to a temporary file, then renames it into place. That keeps partial writes from corrupting the data file in normal shutdown cases.
+
+Use a database for production traffic, concurrent workers, search, retention policies, or large message volumes.
 
 ## Outbound Replies
 

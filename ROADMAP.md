@@ -4,7 +4,7 @@ The project is intentionally small right now. These are the next changes that wo
 
 ## Near Term
 
-- Add a database-backed store with migrations.
+- Add a database-backed store with migrations for production deployments.
 - Add API authentication for agents and internal tools.
 - Add webhook replay protection and idempotency keys per provider.
 - Add structured logging and request IDs.

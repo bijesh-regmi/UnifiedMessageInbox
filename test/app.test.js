@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createServer } from "node:http";
 import crypto from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { createFileBackedInboxStore } from "../src/persistence.js";
 import {
   buildXChallengeResponse,
   verifyTikTokSignature,
@@ -70,6 +74,35 @@ describe("Unified Message Inbox", () => {
       assert.equal(messages.data[0].text, "hello");
       assert.equal(messages.data[0].conversationId, "facebook:psid-1");
     });
+  });
+
+  it("persists messages when a data file is configured", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "umi-store-"));
+    const dataFile = path.join(tempDir, "inbox.json");
+
+    try {
+      const store = createFileBackedInboxStore(dataFile);
+      store.addMessage({
+        platform: "whatsapp",
+        nativeId: "wamid-1",
+        conversationKey: "15551234567",
+        senderId: "15551234567",
+        text: "hello from disk"
+      });
+
+      const persisted = JSON.parse(await readFile(dataFile, "utf8"));
+      assert.equal(persisted.messages.length, 1);
+      assert.equal(persisted.conversations.length, 1);
+
+      const reloaded = createFileBackedInboxStore(dataFile);
+      const messages = reloaded.listMessages({ platform: "whatsapp" });
+
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0].text, "hello from disk");
+      assert.equal(reloaded.listConversations()[0].messageCount, 1);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 
   it("builds the X CRC response token", () => {
