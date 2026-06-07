@@ -4,6 +4,9 @@ export function loadConfig(env = process.env) {
   return {
     port: Number(env.PORT ?? 3000),
     publicBaseUrl: env.PUBLIC_BASE_URL ?? "",
+    storage: {
+      dataFile: env.INBOX_DATA_FILE ?? ""
+    },
     webhookVerifyToken: env.WEBHOOK_VERIFY_TOKEN ?? "dev_verify_token",
     graphApiVersion: env.META_GRAPH_VERSION ?? DEFAULT_GRAPH_VERSION,
     metaAppSecret: env.META_APP_SECRET ?? "",

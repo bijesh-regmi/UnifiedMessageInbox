@@ -1,10 +1,10 @@
 import express from "express";
-import { createInboxStore } from "./store.js";
+import { createStoreFromConfig } from "./persistence.js";
 import { createMetaRouter } from "./platforms/meta.js";
 import { createTikTokRouter } from "./platforms/tiktok.js";
 import { createXRouter } from "./platforms/x.js";
 
-export function createApp(config, store = createInboxStore()) {
+export function createApp(config, store = createStoreFromConfig(config)) {
   const app = express();
 
   app.disable("x-powered-by");

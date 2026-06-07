@@ -2,6 +2,8 @@
 
 The API is deliberately small. Webhook handlers ingest provider payloads, normalize them, and store messages. The inbox endpoints expose that normalized state.
 
+Set `INBOX_DATA_FILE` to persist the normalized inbox to a JSON snapshot between restarts. Leave it unset for a memory-only demo.
+
 ## Health
 
 ```http

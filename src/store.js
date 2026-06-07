@@ -1,6 +1,14 @@
-export function createInboxStore() {
-  const messages = new Map();
-  const conversations = new Map();
+export function createInboxStore(options = {}) {
+  const messages = new Map(
+    (options.initialState?.messages ?? []).map((message) => [message.id, message])
+  );
+  const conversations = new Map(
+    (options.initialState?.conversations ?? []).map((conversation) => [
+      conversation.id,
+      conversation
+    ])
+  );
+  const onChange = options.onChange ?? (() => {});
 
   function addMessage(input) {
     const id = `${input.platform}:${input.nativeId}`;
@@ -42,6 +50,7 @@ export function createInboxStore() {
       messageCount: (existing?.messageCount ?? 0) + 1
     });
 
+    onChange(getSnapshot());
     return message;
   }
 
@@ -73,10 +82,19 @@ export function createInboxStore() {
       .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
   }
 
+  function getSnapshot() {
+    return {
+      version: 1,
+      messages: [...messages.values()],
+      conversations: [...conversations.values()]
+    };
+  }
+
   return {
     addMessage,
     getMessage: (id) => messages.get(id),
     listMessages,
-    listConversations
+    listConversations,
+    getSnapshot
   };
 }

@@ -10,11 +10,11 @@ The current integrations cover Facebook Messenger, Instagram Messaging, WhatsApp
 - Meta webhook verification plus request signature checks.
 - X CRC challenge support and webhook signature verification.
 - TikTok webhook signature verification.
-- A normalized in-memory conversation and message store.
+- A normalized conversation and message store with optional file persistence.
 - Reply support for Facebook, Instagram, and WhatsApp.
 - Simple API endpoints that can be replaced or backed by a database later.
 
-This is meant to be a clean base for a real product, not a hosted help desk. The default store is intentionally in-memory so the webhook and normalization flow is easy to inspect.
+This is meant to be a clean base for a real product, not a hosted help desk. The default store can run in-memory for demos or persist snapshots to a local JSON file for development.
 
 ## Platform Support
 
@@ -48,12 +48,15 @@ Copy `.env.example` to `.env` and fill in only the providers you are testing.
 
 Important values:
 
+- `INBOX_DATA_FILE`: optional JSON snapshot path for local persistence, for example `.data/inbox.json`.
 - `WEBHOOK_VERIFY_TOKEN`: shared verification token for Meta webhook setup.
 - `META_APP_SECRET`: enables Meta `x-hub-signature-256` verification.
 - `X_CONSUMER_SECRET`: enables X CRC responses and webhook signature checks.
 - `TIKTOK_CLIENT_SECRET`: enables TikTok webhook signature checks.
 
 Provider access tokens are used only for outbound replies. Keep them out of commits and rotate them after demos.
+
+If `INBOX_DATA_FILE` is unset, messages are kept only in memory. If it is set, the app writes an atomic JSON snapshot whenever a new message is accepted. This is useful for local development and small demos; production deployments should still use a real database.
 
 ## Webhook URLs
 
@@ -99,7 +102,8 @@ More endpoint details are in [docs/API.md](docs/API.md).
 server.js                 # process entrypoint
 src/app.js                # Express app, routes, error handling
 src/config.js             # environment-backed configuration
-src/store.js              # in-memory inbox store
+src/store.js              # inbox store boundary
+src/persistence.js        # optional file-backed snapshots
 src/platforms/            # provider webhook normalization and replies
 src/signatures.js         # webhook verification helpers
 test/app.test.js          # Node test runner coverage
@@ -113,7 +117,7 @@ npm audit --audit-level=moderate
 npm start
 ```
 
-Before using this in production, add durable storage, authentication for the API, queue-backed webhook processing, token rotation, rate limiting, and observability.
+Before using this in production, replace file snapshots with durable storage, add authentication for the API, queue-backed webhook processing, token rotation, rate limiting, and observability.
 
 ## Documentation
 
