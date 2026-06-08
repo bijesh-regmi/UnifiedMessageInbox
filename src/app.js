@@ -1,10 +1,15 @@
 import express from "express";
+import { attachAutoAnalysis, createMessageAnalyzer } from "./ai/analyzer.js";
 import { createStoreFromConfig } from "./persistence.js";
 import { createMetaRouter } from "./platforms/meta.js";
 import { createTikTokRouter } from "./platforms/tiktok.js";
 import { createXRouter } from "./platforms/x.js";
 
-export function createApp(config, store = createStoreFromConfig(config)) {
+export function createApp(config, store = createStoreFromConfig(config), options = {}) {
+  const analyzer = options.analyzer ?? createMessageAnalyzer(config.ai, options);
+  const inboxStore = attachAutoAnalysis(store, analyzer, {
+    autoAnalyze: config.ai.autoAnalyze
+  });
   const app = express();
 
   app.disable("x-powered-by");
@@ -21,7 +26,13 @@ export function createApp(config, store = createStoreFromConfig(config)) {
     res.json({
       ok: true,
       service: "unified-message-inbox",
-      platforms: ["facebook", "instagram", "whatsapp", "x", "tiktok"]
+      platforms: ["facebook", "instagram", "whatsapp", "x", "tiktok"],
+      ai: {
+        enabled: analyzer.enabled,
+        provider: analyzer.provider,
+        model: analyzer.model,
+        autoAnalyze: config.ai.autoAnalyze
+      }
     });
   });
 
@@ -38,9 +49,34 @@ export function createApp(config, store = createStoreFromConfig(config)) {
     res.json({
       data: store.listMessages({
         conversationId: req.query.conversationId,
-        platform: req.query.platform
+        platform: req.query.platform,
+        flagged: req.query.flagged === "true",
+        riskLevel: req.query.riskLevel
       })
     });
+  });
+
+  app.post("/api/messages/:messageId/analyze", async (req, res, next) => {
+    try {
+      const message = store.getMessage(req.params.messageId);
+      if (!message) {
+        return res.status(404).json({ error: "message_not_found" });
+      }
+
+      if (!analyzer.enabled) {
+        return res.status(503).json({
+          error: "ai_not_configured",
+          message: analyzer.reason ?? "AI analysis is disabled"
+        });
+      }
+
+      const analysis = await analyzer.analyzeMessage(message);
+      const updated = store.setMessageAnalysis(message.id, analysis);
+
+      res.status(200).json({ data: updated.ai });
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.post("/api/messages/:messageId/reply", async (req, res, next) => {
@@ -84,21 +120,22 @@ export function createApp(config, store = createStoreFromConfig(config)) {
   });
 
   app.locals.senders = new Map();
+  app.locals.analyzer = analyzer;
 
   app.use(
     "/webhooks/facebook",
-    createMetaRouter({ platform: "facebook", config, store, app })
+    createMetaRouter({ platform: "facebook", config, store: inboxStore, app })
   );
   app.use(
     "/webhooks/instagram",
-    createMetaRouter({ platform: "instagram", config, store, app })
+    createMetaRouter({ platform: "instagram", config, store: inboxStore, app })
   );
   app.use(
     "/webhooks/whatsapp",
-    createMetaRouter({ platform: "whatsapp", config, store, app })
+    createMetaRouter({ platform: "whatsapp", config, store: inboxStore, app })
   );
-  app.use("/webhooks/x", createXRouter({ config, store, app }));
-  app.use("/webhooks/tiktok", createTikTokRouter({ config, store }));
+  app.use("/webhooks/x", createXRouter({ config, store: inboxStore, app }));
+  app.use("/webhooks/tiktok", createTikTokRouter({ config, store: inboxStore }));
 
   app.use((req, res) => {
     res.status(404).json({ error: "not_found", path: req.path });

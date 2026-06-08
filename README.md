@@ -11,6 +11,7 @@ The current integrations cover Facebook Messenger, Instagram Messaging, WhatsApp
 - X CRC challenge support and webhook signature verification.
 - TikTok webhook signature verification.
 - A normalized conversation and message store with optional file persistence.
+- Optional AI analysis for content flags and fraud-risk detection.
 - Reply support for Facebook, Instagram, and WhatsApp.
 - Simple API endpoints that can be replaced or backed by a database later.
 
@@ -49,6 +50,9 @@ Copy `.env.example` to `.env` and fill in only the providers you are testing.
 Important values:
 
 - `INBOX_DATA_FILE`: optional JSON snapshot path for local persistence, for example `.data/inbox.json`.
+- `AI_ENABLED`: enables LLM-backed message analysis.
+- `AI_PROVIDER`: `openai`, `gemini`, `mistral`, `deepseek`, `kimi`, or `compatible`.
+- `AI_AUTO_ANALYZE`: analyzes newly received inbound messages in the background.
 - `WEBHOOK_VERIFY_TOKEN`: shared verification token for Meta webhook setup.
 - `META_APP_SECRET`: enables Meta `x-hub-signature-256` verification.
 - `X_CONSUMER_SECRET`: enables X CRC responses and webhook signature checks.
@@ -57,6 +61,8 @@ Important values:
 Provider access tokens are used only for outbound replies. Keep them out of commits and rotate them after demos.
 
 If `INBOX_DATA_FILE` is unset, messages are kept only in memory. If it is set, the app writes an atomic JSON snapshot whenever a new message is accepted. This is useful for local development and small demos; production deployments should still use a real database.
+
+AI analysis can flag abuse, spam, sensitive content, and fraud signals such as credential requests or unusual payment pressure. It is meant to help operators triage messages, not to make final enforcement decisions by itself. See [docs/AI.md](docs/AI.md).
 
 ## Webhook URLs
 
@@ -102,6 +108,7 @@ More endpoint details are in [docs/API.md](docs/API.md).
 server.js                 # process entrypoint
 src/app.js                # Express app, routes, error handling
 src/config.js             # environment-backed configuration
+src/ai/                   # LLM provider adapters and risk analysis
 src/store.js              # inbox store boundary
 src/persistence.js        # optional file-backed snapshots
 src/platforms/            # provider webhook normalization and replies
@@ -122,6 +129,7 @@ Before using this in production, replace file snapshots with durable storage, ad
 ## Documentation
 
 - [API reference](docs/API.md)
+- [AI analysis](docs/AI.md)
 - [Provider setup notes](docs/PROVIDERS.md)
 - [Architecture notes](docs/ARCHITECTURE.md)
 - [Roadmap](ROADMAP.md)

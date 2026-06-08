@@ -6,7 +6,8 @@ Unified Message Inbox is organized around a small ingestion pipeline:
 2. The platform adapter verifies the request when a secret is configured.
 3. The adapter maps provider-specific payloads into the common message shape.
 4. `src/store.js` records the message and updates the conversation summary.
-5. The inbox API reads from the store.
+5. Optional AI analysis attaches content and fraud-risk signals.
+6. The inbox API reads from the store.
 
 ## Message Shape
 
@@ -23,8 +24,11 @@ Normalized messages include:
 - `attachments`
 - `receivedAt`
 - `raw`
+- `ai`
 
 The `raw` field is kept so early integrations can inspect provider payloads without losing information. Production storage should be careful about retention and privacy rules.
+
+The `ai` field is nullable. When present, it stores content flags, fraud-risk signals, provider metadata, and a short summary for operator triage.
 
 ## Store Boundary
 
@@ -51,3 +55,7 @@ Use a database for production traffic, concurrent workers, search, retention pol
 Outbound reply support is registered through `app.locals.senders`. Each platform can opt into replies by adding a sender function keyed by platform name.
 
 This project does not try to hide provider policy. Messaging windows, template requirements, permission review, and rate limits are still enforced by the platform APIs.
+
+## AI Analysis Boundary
+
+`src/ai/providers.js` contains the provider-specific HTTP request shapes. `src/ai/analyzer.js` owns the risk schema and normalization. The store only persists the analysis result; it does not know which LLM produced it.

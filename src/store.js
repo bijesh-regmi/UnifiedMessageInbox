@@ -31,6 +31,7 @@ export function createInboxStore(options = {}) {
       type: input.type ?? "text",
       text: input.text ?? "",
       attachments: input.attachments ?? [],
+      ai: input.ai ?? null,
       receivedAt: input.receivedAt ?? now,
       raw: input.raw ?? {}
     };
@@ -43,6 +44,7 @@ export function createInboxStore(options = {}) {
       platform: input.platform,
       key: input.conversationKey,
       status: existing?.status ?? "open",
+      ai: existing?.ai ?? null,
       participantId: input.direction === "outbound" ? input.recipientId : input.senderId,
       participantName: input.senderName ?? existing?.participantName ?? input.senderId,
       lastMessageAt: message.receivedAt,
@@ -61,6 +63,12 @@ export function createInboxStore(options = {}) {
           return false;
         }
         if (filters.platform && message.platform !== filters.platform) {
+          return false;
+        }
+        if (filters.flagged && !isMessageFlagged(message)) {
+          return false;
+        }
+        if (filters.riskLevel && message.ai?.fraudRisk?.level !== filters.riskLevel) {
           return false;
         }
         return true;
@@ -90,11 +98,56 @@ export function createInboxStore(options = {}) {
     };
   }
 
+  function setMessageAnalysis(messageId, analysis) {
+    const message = messages.get(messageId);
+    if (!message) {
+      return null;
+    }
+
+    const updatedMessage = { ...message, ai: analysis };
+    messages.set(messageId, updatedMessage);
+
+    const conversation = conversations.get(message.conversationId);
+    if (conversation) {
+      conversations.set(message.conversationId, {
+        ...conversation,
+        ai: summarizeConversationAi(conversation.ai, analysis)
+      });
+    }
+
+    onChange(getSnapshot());
+    return updatedMessage;
+  }
+
   return {
     addMessage,
     getMessage: (id) => messages.get(id),
     listMessages,
     listConversations,
+    setMessageAnalysis,
     getSnapshot
+  };
+}
+
+function isMessageFlagged(message) {
+  return (
+    (message.ai?.contentFlags?.length ?? 0) > 0 ||
+    ["medium", "high"].includes(message.ai?.fraudRisk?.level)
+  );
+}
+
+function summarizeConversationAi(existing, analysis) {
+  const riskRank = { low: 1, medium: 2, high: 3 };
+  const existingLevel = existing?.fraudRisk?.level ?? "low";
+  const nextLevel = analysis?.fraudRisk?.level ?? "low";
+
+  return {
+    contentFlagCount:
+      (existing?.contentFlagCount ?? 0) + (analysis?.contentFlags?.length ?? 0),
+    fraudRisk:
+      riskRank[nextLevel] > riskRank[existingLevel]
+        ? analysis.fraudRisk
+        : existing?.fraudRisk ?? analysis?.fraudRisk ?? null,
+    lastAnalyzedAt: analysis?.analyzedAt ?? new Date().toISOString()
   };
 }

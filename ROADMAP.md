@@ -16,10 +16,12 @@ The project is intentionally small right now. These are the next changes that wo
 - Add WhatsApp template-message support.
 - Add X OAuth and outbound DM support when the app has the right access.
 - Add provider-specific rate-limit handling and retries.
+- Add optional first-party moderation endpoints where providers expose them.
 
 ## Product Work
 
 - Add conversation assignment and status changes.
 - Add tags, notes, and search.
+- Add review queues for AI-flagged messages.
 - Add a minimal web UI for agents.
 - Add export tools for compliance and portability.

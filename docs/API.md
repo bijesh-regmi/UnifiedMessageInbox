@@ -4,6 +4,8 @@ The API is deliberately small. Webhook handlers ingest provider payloads, normal
 
 Set `INBOX_DATA_FILE` to persist the normalized inbox to a JSON snapshot between restarts. Leave it unset for a memory-only demo.
 
+Set `AI_ENABLED=true` to enable LLM-backed message analysis for content flags and fraud-risk detection.
+
 ## Health
 
 ```http
@@ -39,6 +41,8 @@ Optional query parameters:
 
 - `conversationId`: normalized conversation ID, such as `whatsapp:15551234567`
 - `platform`: provider filter
+- `flagged`: set to `true` to return messages with content flags or medium/high fraud risk
+- `riskLevel`: `low`, `medium`, or `high`
 
 Example:
 
@@ -58,6 +62,16 @@ Content-Type: application/json
 ```
 
 Replies are currently wired for Facebook Messenger, Instagram Messaging, and WhatsApp Cloud API. X and TikTok return `reply_not_supported` until provider-specific outbound support is added.
+
+## AI Analysis
+
+```http
+POST /api/messages/:messageId/analyze
+```
+
+Runs configured LLM analysis for the message and stores the result on the message. If AI is disabled or missing credentials, the endpoint returns `503 ai_not_configured`.
+
+See [AI analysis](AI.md) for provider configuration.
 
 ## Webhooks
 
